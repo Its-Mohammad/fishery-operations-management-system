@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Upload Contract Export{% endblock %}
+{% block page_title %}Upload Contract Export{% endblock %}
+{% block breadcrumb %}<div class="breadcrumb-custom"><a href="{% url 'dashboard' %}">Dashboard</a><span class="separator">/</span><a href="{% url 'contract_inventory' %}">Contract Inventory</a><span class="separator">/</span><span>Upload Export</span></div>{% endblock %}
+{% block content %}
+<div class="form-container" style="max-width:950px"><div class="form-card">
+<div class="form-header"><h4><i class="bi bi-file-earmark-arrow-up me-2"></i>Contract-Based Export Upload</h4><p>Upload the export Excel file. The system reads each contract/caliber block and checks it against warehouse inventory.</p></div>
+<div class="form-body">
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+{% if form.non_field_errors %}<div class="alert alert-danger alert-custom mb-3">{{ form.non_field_errors.0 }}</div>{% endif %}
+{% if preview_data %}
+<div class="data-card mb-4"><div class="card-header-custom"><h6><i class="bi bi-eye me-1"></i>Export Preview</h6>{% if preview_warnings %}<span class="status-badge failed">{{ preview_warnings|length }} warning{{ preview_warnings|length|pluralize }}</span>{% else %}<span class="status-badge success">Inventory OK</span>{% endif %}</div><div class="card-body-custom">
+<div class="row g-3 mb-3">
+<div class="col-md-4"><div class="metric-tile"><span>Contracts</span><strong>{{ preview_data.contracts|length }}</strong></div></div>
+<div class="col-md-4"><div class="metric-tile"><span>Total Net</span><strong>{{ preview_data.total_net_without_glaze_kg }} kg</strong></div></div>
+<div class="col-md-4"><div class="metric-tile"><span>Boxes</span><strong>{{ preview_data.total_boxes }}</strong></div></div>
+</div>
+{% if preview_warnings %}<div class="alert alert-custom alert-warning"><strong>Review before confirm:</strong><br>{% for warning in preview_warnings|slice:":5" %}{{ warning }}<br>{% endfor %}{% if preview_warnings|length > 5 %}...{% endif %}</div>{% endif %}
+<div class="table-responsive"><table class="table table-custom table-sm"><thead><tr><th>Contract</th><th>Caliber</th><th>Net</th><th>Box</th><th>Available Before</th><th>Status</th></tr></thead><tbody>{% for line in preview_lines|slice:":20" %}<tr class="{% if line.warning %}table-danger{% endif %}"><td><a href="{% url 'contract_detail' line.contract_number %}">{{ line.contract_number }}</a></td><td>{{ line.category_label }}</td><td>{{ line.net_without_glaze_kg }}</td><td>{{ line.boxes }}</td><td>{{ line.available_before_kg }} kg / {{ line.available_before_boxes }} box</td><td>{% if line.warning %}Check{% else %}OK{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+</div></div>
+<input type="hidden" name="pending_export_file" value="{{ pending_export_file }}">
+{% endif %}
+<div class="row g-3">
+{% for field in form.visible_fields %}
+<div class="{% if field.name == 'notes' or field.name == 'excel_file' %}col-12{% else %}col-md-6{% endif %}">
+    <div class="form-group">
+        <label>{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<small class="text-danger d-block mt-1">{{ field.errors.0 }}</small>{% endif %}
+    </div>
+</div>
+{% endfor %}
+</div>
+<div class="alert alert-custom alert-info mt-4">
+Expected file layout: row 1 = contract numbers, row 2 = calibers, row 3 = net with glaze, row 4 = net without glaze, row 5 = boxes.
+</div>
+<div class="d-flex gap-3 mt-4">{% if preview_data %}<button type="submit" name="action" value="confirm" class="btn btn-success-custom"><i class="bi bi-check-lg me-1"></i>Confirm Import</button><button type="submit" name="action" value="preview" class="btn btn-outline-custom">Refresh Preview</button>{% else %}<button type="submit" name="action" value="preview" class="btn btn-primary-custom"><i class="bi bi-eye me-1"></i>Preview Import</button>{% endif %}<a href="{% url 'contract_inventory' %}" class="btn btn-outline-custom">Cancel</a></div>
+</form>
+</div></div></div>
+{% endblock %}

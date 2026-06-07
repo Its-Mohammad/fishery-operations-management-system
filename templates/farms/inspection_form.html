@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{% if is_sample_form %}Sample Sent{% else %}Inspection{% endif %}{% endblock %}
+{% block page_title %}{% if is_sample_form %}Confirm Sample Sent{% else %}Farm Inspection{% endif %}{% endblock %}
+{% block breadcrumb %}<div class="breadcrumb-custom"><a href="{% url 'dashboard' %}">Dashboard</a><span class="separator">/</span><a href="{% url 'farm_detail' farm.pk %}">{{ farm.name }}</a><span class="separator">/</span><span>{% if is_sample_form %}Sample{% else %}Inspection{% endif %}</span></div>{% endblock %}
+{% block content %}
+<div class="form-container"><div class="form-card">
+<div class="form-header"><h4>{% if is_sample_form %}<i class="bi bi-send me-2"></i>Confirm Sample Sent{% else %}<i class="bi bi-clipboard-check me-2"></i>Inspection Report{% endif %}</h4><p>Farm: {{ farm.name }} ({{ farm.display_reference }})</p></div>
+<div class="form-body"><form method="post" enctype="multipart/form-data">{% csrf_token %}
+{% for f in form %}<div class="form-group"><label>{{ f.label }}</label>{{ f }}{% if f.help_text %}<small class="text-muted">{{ f.help_text }}</small>{% endif %}</div>{% endfor %}
+<div class="d-flex gap-3 mt-4"><button type="submit" class="btn btn-primary-custom"><i class="bi bi-send me-1"></i>Submit</button><a href="{% url 'farm_detail' farm.pk %}" class="btn btn-outline-custom">Cancel</a></div>
+</form></div></div></div>
+{% endblock %}

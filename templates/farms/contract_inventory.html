@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Contract Inventory{% endblock %}
+{% block page_title %}Contract Inventory{% endblock %}
+{% block breadcrumb %}<div class="breadcrumb-custom"><a href="{% url 'dashboard' %}">Dashboard</a><span class="separator">/</span><span>Contract Inventory</span></div>{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div><h4 class="mb-1">Warehouse Inventory by Contract</h4><p class="mb-0" style="color:var(--text-secondary)">Opening balance plus processing stock minus contract-based export allocations.</p></div>
+<div class="d-flex gap-2"><a href="{% url 'contract_inventory' %}?details=1" class="btn btn-outline-custom"><i class="bi bi-list-ul me-1"></i>View All Contracts</a>{% if user.role == 'processing_staff' or user.is_superuser %}<a href="{% url 'upload_contract_export' %}" class="btn btn-primary-custom"><i class="bi bi-file-earmark-arrow-up me-1"></i>Upload Export Excel</a>{% endif %}</div>
+</div>
+
+<div class="row g-3 mb-3">
+<div class="col-xl-3 col-md-6"><div class="stat-card primary"><div class="stat-icon"><i class="bi bi-file-earmark-text"></i></div><div class="stat-value">{{ total_contracts }}</div><div class="stat-label">Contracts with inventory history</div></div></div>
+<div class="col-xl-3 col-md-6"><div class="stat-card success"><div class="stat-icon"><i class="bi bi-box-seam"></i></div><div class="stat-value">{{ total_available_kg|floatformat:0|intcomma }}<small style="font-size:12px">kg</small></div><div class="stat-label">Total available balance</div></div></div>
+<div class="col-xl-3 col-md-6"><div class="stat-card info"><div class="stat-icon"><i class="bi bi-boxes"></i></div><div class="stat-value">{{ total_available_boxes|intcomma }}</div><div class="stat-label">Available boxes balance</div></div></div>
+<div class="col-xl-3 col-md-6"><div class="stat-card {% if export_warning_count %}warning{% else %}success{% endif %}"><div class="stat-icon"><i class="bi bi-exclamation-triangle"></i></div><div class="stat-value">{{ export_warning_count }}</div><div class="stat-label">Export files needing review</div></div></div>
+</div>
+
+{% if warning_batches %}
+<div class="data-card mb-3"><div class="card-header-custom"><h6><i class="bi bi-exclamation-triangle me-1"></i>Inventory Warnings</h6></div><div class="card-body-custom">
+{% for batch in warning_batches %}<div class="alert alert-custom alert-warning mb-2"><strong>{% if batch.reference_code %}{{ batch.reference_code }}{% else %}Export batch #{{ batch.pk }}{% endif %}</strong> / {{ batch.export_date|date:"M d, Y" }} - <a href="{% url 'contract_export_detail' batch.pk %}">Review warning</a></div>{% endfor %}
+</div></div>
+{% endif %}
+
+<div class="data-card mb-3"><div class="card-header-custom"><h6>Contract Lookup</h6></div><div class="card-body-custom">
+<form class="row g-2 align-items-end" method="get">
+<div class="col-md-4"><label class="form-label">Contract number</label><input name="contract" class="form-control" placeholder="e.g. 10287" value="{{ contract_filter }}"></div>
+<div class="col-auto"><button class="btn btn-primary-custom"><i class="bi bi-search me-1"></i>Check Contract</button></div>
+<div class="col-auto"><a href="{% url 'contract_inventory' %}?details=1" class="btn btn-outline-custom"><i class="bi bi-list-ul me-1"></i>View All Contracts</a></div>
+<div class="col-auto"><a href="{% url 'contract_inventory' %}" class="btn btn-outline-custom">Clear</a></div>
+{% if contract_filter %}<div class="col-auto"><a href="{% url 'contract_inventory' %}?contract={{ contract_filter }}&details=1" class="btn btn-outline-custom"><i class="bi bi-table me-1"></i>Detailed View</a></div>{% endif %}
+</form>
+{% if not contract_filter %}
+<div class="alert alert-custom alert-info mt-3 mb-0">For manager view, this page stays summarized. Enter a contract number to inspect detailed caliber inventory.</div>
+{% endif %}
+{% if contract_filter and contract_summaries %}
+<div class="row g-3 mt-2">{% for contract, row in contract_summaries.items %}<div class="col-xl-4 col-md-6"><div class="stat-card info"><div class="stat-icon"><i class="bi bi-box-seam"></i></div><div class="stat-value">{{ row.available_kg|floatformat:0|intcomma }}<small style="font-size:12px">kg</small></div><div class="stat-label">Contract {{ contract }} / {{ row.available_boxes|intcomma }} boxes</div><a href="{% url 'contract_detail' contract %}" class="btn btn-sm btn-outline-custom mt-2">Open Contract Detail</a></div></div>{% endfor %}</div>
+{% elif contract_filter %}<div class="empty-state"><h5>No inventory found for this contract</h5><p>Check the contract number spelling or confirm processing batches were uploaded with this contract.</p></div>{% endif %}
+</div></div>
+
+{% if show_details and not contract_filter %}
+<div class="data-card mb-3"><div class="card-header-custom"><h6>All Contracts</h6><span class="badge bg-light text-dark">{{ contract_summaries|length }} contracts</span></div><div class="card-body-custom p-0">
+{% if contract_summaries %}
+<div class="table-responsive"><table class="table table-custom"><thead><tr><th>Contract</th><th>Available Balance</th><th>Available Boxes</th><th></th></tr></thead><tbody>
+{% for contract, row in contract_summaries.items %}<tr><td><strong>{{ contract }}</strong></td><td>{{ row.available_kg|floatformat:2|intcomma }} kg</td><td>{{ row.available_boxes|intcomma }}</td><td><a href="{% url 'contract_detail' contract %}" class="btn btn-sm btn-outline-custom">Open</a></td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}<div class="empty-state"><h5>No contracts found</h5></div>{% endif %}
+</div></div>
+{% endif %}
+
+{% if contract_filter %}
+<div class="data-card mb-3"><div class="card-header-custom"><h6>Inventory Detail</h6><span class="badge bg-light text-dark">{{ inventory_rows|length }} rows</span></div><div class="card-body-custom p-0">
+{% if inventory_rows %}
+<div class="table-responsive"><table class="table table-custom"><thead><tr><th>Contract</th><th>Caliber</th><th>Opening</th><th>Opening Box</th><th>Produced</th><th>Produced Box</th><th>Exported</th><th>Exported Box</th><th>Available</th><th>Available Box</th></tr></thead><tbody>
+{% for row in inventory_rows %}<tr><td><strong><a href="{% url 'contract_detail' row.contract_number %}">{{ row.contract_number }}</a></strong></td><td>{{ row.category_label }}</td><td>{{ row.opening_kg|floatformat:2|intcomma }}</td><td>{{ row.opening_boxes|intcomma }}</td><td>{{ row.produced_kg|floatformat:2|intcomma }}</td><td>{{ row.produced_boxes|intcomma }}</td><td>{{ row.exported_kg|floatformat:2|intcomma }}</td><td>{{ row.exported_boxes|intcomma }}</td><td><strong>{{ row.available_kg|floatformat:2|intcomma }}</strong></td><td><strong>{{ row.available_boxes|intcomma }}</strong></td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}<div class="empty-state"><h5>No inventory rows</h5></div>{% endif %}
+</div></div>
+{% endif %}
+
+<div class="data-card"><div class="card-header-custom"><h6>Recent Contract Export Batches</h6></div><div class="card-body-custom p-0">
+{% if recent_batches %}
+<table class="table table-custom"><thead><tr><th>Date</th><th>Reference</th><th>Destination</th><th>Total</th><th>Boxes</th><th>Status</th><th></th></tr></thead><tbody>
+{% for batch in recent_batches %}<tr><td>{{ batch.export_date|date:"M d, Y" }}</td><td>{{ batch.reference_code|default:"-" }}</td><td>{{ batch.destination|default:"-" }}</td><td>{{ batch.total_net_without_glaze_kg|floatformat:2|intcomma }} kg</td><td>{{ batch.total_boxes|intcomma }}</td><td>{% if batch.status == 'warning' %}<span class="status-badge failed">Warning</span>{% else %}<span class="status-badge success">OK</span>{% endif %}</td><td><a href="{% url 'contract_export_detail' batch.pk %}" class="btn btn-sm btn-outline-custom">Open</a></td></tr>{% endfor %}
+</tbody></table>
+{% else %}<div class="empty-state"><h5>No export batches</h5></div>{% endif %}
+</div></div>
+{% endblock %}

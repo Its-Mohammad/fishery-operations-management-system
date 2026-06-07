@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Summary Report{% endblock %}
+{% block page_title %}Summary Report{% endblock %}
+{% block breadcrumb %}<div class="breadcrumb-custom"><a href="{% url 'dashboard' %}">Dashboard</a><span class="separator">/</span><span>Reports</span></div>{% endblock %}
+{% block content %}
+<div class="row g-3 mb-4">
+<div class="col-md-3"><div class="stat-card primary"><div class="stat-icon"><i class="bi bi-building"></i></div><div class="stat-value">{{ total_farms }}</div><div class="stat-label">Total Farms</div></div></div>
+<div class="col-md-3"><div class="stat-card success"><div class="stat-icon"><i class="bi bi-water"></i></div><div class="stat-value">{{ total_harvested|floatformat:0|intcomma }}</div><div class="stat-label">Harvested (kg)</div></div></div>
+<div class="col-md-3"><div class="stat-card info"><div class="stat-icon"><i class="bi bi-gear"></i></div><div class="stat-value">{{ total_processed|floatformat:0|intcomma }}</div><div class="stat-label">Processed (kg)</div></div></div>
+<div class="col-md-3"><div class="stat-card warning"><div class="stat-icon"><i class="bi bi-truck"></i></div><div class="stat-value">{{ total_transport_cost|floatformat:0|intcomma }}</div><div class="stat-label">Transport Cost (T)</div></div></div>
+</div>
+<div class="row g-3">
+<div class="col-md-6"><div class="data-card"><div class="card-header-custom"><h6>By Status</h6></div><div class="card-body-custom p-0"><table class="table table-custom"><thead><tr><th>Status</th><th>Count</th></tr></thead><tbody>{% for s in by_status %}<tr><td>{{ s.status }}</td><td>{{ s.count }}</td></tr>{% endfor %}</tbody></table></div></div></div>
+<div class="col-md-6"><div class="data-card"><div class="card-header-custom"><h6>By Fish Type</h6></div><div class="card-body-custom p-0"><table class="table table-custom"><thead><tr><th>Fish</th><th>Count</th><th>Tonnage</th></tr></thead><tbody>{% for f in by_fish %}<tr><td>{{ f.fish_type }}</td><td>{{ f.count }}</td><td>{{ f.total_tonnage|floatformat:0|intcomma }}kg</td></tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+<div class="data-card mt-3">
+<div class="card-header-custom"><h6><i class="bi bi-boxes me-1"></i>Processing Site Inventory</h6></div>
+<div class="card-body-custom p-0">
+{% if processing_site_summaries %}
+<div class="table-responsive"><table class="table table-custom"><thead><tr><th>Site</th><th>Produced</th><th>Exported</th><th>Available</th><th>Available Boxes</th></tr></thead><tbody>
+{% for s in processing_site_summaries %}<tr><td><strong>{{ s.site.name }}</strong></td><td>{{ s.total_produced_weight|floatformat:2|intcomma }} kg</td><td>{{ s.total_exported_weight|floatformat:2|intcomma }} kg</td><td><strong>{{ s.total_current_weight|floatformat:2|intcomma }} kg</strong></td><td>{{ s.total_current_boxes|intcomma }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}<div class="empty-state"><h5>No processing inventory yet</h5></div>{% endif %}
+</div>
+</div>
+<div class="row g-3 mt-1">
+<div class="col-xl-6"><div class="data-card"><div class="card-header-custom"><h6><i class="bi bi-cash-stack me-1"></i>Transport Cost by Contract (T)</h6></div><div class="card-body-custom p-0">{% if transport_by_contract %}<table class="table table-custom"><thead><tr><th>Contract</th><th>Records</th><th>Total Cost (T)</th></tr></thead><tbody>{% for row in transport_by_contract %}<tr><td><a href="{% url 'contract_detail' row.farm__contract_number %}">{{ row.farm__contract_number }}</a></td><td>{{ row.count }}</td><td>{{ row.total|floatformat:0|intcomma }}</td></tr>{% endfor %}</tbody></table>{% else %}<div class="empty-state"><h5>No contract transport cost</h5></div>{% endif %}</div></div></div>
+<div class="col-xl-6"><div class="data-card"><div class="card-header-custom"><h6><i class="bi bi-calendar3 me-1"></i>Monthly Transport Cost (T)</h6></div><div class="card-body-custom p-0">{% if transport_by_month %}<table class="table table-custom"><thead><tr><th>Month</th><th>Total Cost (T)</th></tr></thead><tbody>{% for row in transport_by_month %}<tr><td>{{ row.month|date:"M Y" }}</td><td>{{ row.total|floatformat:0|intcomma }}</td></tr>{% endfor %}</tbody></table>{% else %}<div class="empty-state"><h5>No transport cost</h5></div>{% endif %}</div></div></div>
+</div>
+<div class="mt-3 no-print"><a href="{% url 'export_farms' %}" class="btn btn-primary-custom"><i class="bi bi-download me-1"></i>Export All (Excel)</a></div>
+{% endblock %}

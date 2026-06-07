@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block breadcrumb %}<div class="breadcrumb-custom"><a href="{% url 'dashboard' %}">Dashboard</a><span class="separator">/</span><a href="{% url 'farm_detail' farm.pk %}">{{ farm.name }}</a><span class="separator">/</span><span>{{ title }}</span></div>{% endblock %}
+{% block content %}
+<div class="form-container"><div class="form-card">
+<div class="form-header"><h4>{% if is_confirmation_form %}<i class="bi bi-pen me-2"></i>{{ title }}{% else %}<i class="bi bi-file-earmark-text me-2"></i>{{ title }}{% endif %}</h4><p>Farm: {{ farm.name }} ({{ farm.display_reference }})</p></div>
+{% if can_view_prices and not is_confirmation_form %}
+<div class="alert alert-custom alert-info mb-3">Proposed Price (T): <strong>{% if farm.proposed_price_toman %}{{ farm.proposed_price_toman|floatformat:0|intcomma }}{% else %}N/A{% endif %}</strong></div>
+{% endif %}
+<div class="form-body"><form method="post" enctype="multipart/form-data">{% csrf_token %}
+{% for f in form %}<div class="form-group"><label>{{ f.label }}</label>{{ f }}{% if f.help_text %}<small class="text-muted">{{ f.help_text }}</small>{% endif %}{% if f.errors %}<small class="text-danger d-block mt-1">{{ f.errors.0 }}</small>{% endif %}</div>{% endfor %}
+<div class="d-flex gap-3 mt-4"><button type="submit" class="btn btn-primary-custom"><i class="bi bi-check-lg me-1"></i>Submit</button><a href="{% url 'farm_detail' farm.pk %}" class="btn btn-outline-custom">Cancel</a></div>
+</form></div></div></div>
+{% endblock %}

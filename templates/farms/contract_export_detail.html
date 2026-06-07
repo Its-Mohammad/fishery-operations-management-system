@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Contract Export{% endblock %}
+{% block page_title %}Contract Export Detail{% endblock %}
+{% block breadcrumb %}<div class="breadcrumb-custom"><a href="{% url 'dashboard' %}">Dashboard</a><span class="separator">/</span><a href="{% url 'contract_inventory' %}">Contract Inventory</a><span class="separator">/</span><span>{{ batch.reference_code|default:"Export Batch" }}</span></div>{% endblock %}
+{% block content %}
+<div class="data-card mb-3"><div class="card-body-custom">
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+<div><h3 class="mb-1">{{ batch.reference_code|default:"Contract Export Batch" }}</h3><p class="mb-1" style="color:var(--text-secondary)">{{ batch.export_date|date:"M d, Y" }}{% if batch.destination %} / {{ batch.destination }}{% endif %}</p><p class="mb-0" style="color:var(--text-secondary)">Uploaded by {{ batch.uploaded_by.display_name|default:"-" }} / {{ batch.created_at|date:"M d, Y H:i" }}</p></div>
+<div class="text-end">{% if batch.status == 'warning' %}<span class="status-badge failed">Inventory Warning</span>{% else %}<span class="status-badge success">Inventory OK</span>{% endif %}<div class="mt-2"><a href="{{ batch.excel_file.url }}" target="_blank" class="btn btn-sm btn-outline-custom"><i class="bi bi-file-earmark-excel me-1"></i>Raw Excel</a></div></div>
+</div>
+</div></div>
+
+<div class="row g-3 mb-3">
+<div class="col-md-4"><div class="stat-card primary"><div class="stat-icon"><i class="bi bi-box-arrow-up-right"></i></div><div class="stat-value">{{ batch.total_net_without_glaze_kg|floatformat:0|intcomma }}<small style="font-size:12px">kg</small></div><div class="stat-label">Net without glaze</div></div></div>
+<div class="col-md-4"><div class="stat-card info"><div class="stat-icon"><i class="bi bi-boxes"></i></div><div class="stat-value">{{ batch.total_boxes|intcomma }}</div><div class="stat-label">Boxes</div></div></div>
+<div class="col-md-4"><div class="stat-card {% if batch.status == 'warning' %}danger{% else %}success{% endif %}"><div class="stat-icon"><i class="bi bi-shield-check"></i></div><div class="stat-value">{{ batch.lines.count }}</div><div class="stat-label">Contract lines</div></div></div>
+</div>
+
+{% if batch.warning_summary %}
+<div class="data-card mb-3"><div class="card-header-custom"><h6><i class="bi bi-exclamation-triangle me-1"></i>Warnings</h6></div><div class="card-body-custom"><pre class="mb-0" style="white-space:pre-wrap;color:var(--text-primary);font-family:inherit">{{ batch.warning_summary }}</pre></div></div>
+{% endif %}
+
+<div class="data-card"><div class="card-header-custom"><h6>Export Lines</h6></div><div class="card-body-custom p-0">
+<div class="table-responsive"><table class="table table-custom"><thead><tr><th>Contract</th><th>Caliber</th><th>Net with glaze</th><th>Net without glaze</th><th>Boxes</th><th>Available before</th><th>Shortage</th><th>Status</th></tr></thead><tbody>
+{% for line in batch.lines.all %}
+<tr class="{% if line.warning %}table-danger{% endif %}"><td><strong><a href="{% url 'contract_detail' line.contract_number %}">{{ line.contract_number }}</a></strong></td><td>{{ line.get_category_display }}</td><td>{{ line.net_with_glaze_kg|floatformat:2|intcomma }}</td><td>{{ line.net_without_glaze_kg|floatformat:2|intcomma }}</td><td>{{ line.boxes|intcomma }}</td><td>{{ line.available_before_kg|floatformat:2|intcomma }} kg / {{ line.available_before_boxes|intcomma }} box</td><td>{% if line.shortage_kg or line.shortage_boxes %}{{ line.shortage_kg|floatformat:2|intcomma }} kg / {{ line.shortage_boxes|intcomma }} box{% else %}-{% endif %}</td><td>{% if line.warning %}<span class="status-badge failed">Check</span>{% else %}<span class="status-badge success">OK</span>{% endif %}</td></tr>
+{% endfor %}
+</tbody></table></div>
+</div></div>
+{% endblock %}

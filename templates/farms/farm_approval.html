@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{{ approval_type }} Approval{% endblock %}
+{% block page_title %}{{ approval_type }} Approval{% endblock %}
+{% block breadcrumb %}<div class="breadcrumb-custom"><a href="{% url 'dashboard' %}">Dashboard</a><span class="separator">/</span><a href="{% url 'farm_detail' farm.pk %}">{{ farm.name }}</a><span class="separator">/</span><span>Approval</span></div>{% endblock %}
+{% block content %}
+<div class="row g-4">
+<div class="col-lg-6"><div class="data-card"><div class="card-header-custom"><h6><i class="bi bi-building me-1"></i>Farm Details</h6></div><div class="card-body-custom"><div class="info-grid" style="grid-template-columns:1fr 1fr">
+<div class="info-item"><div class="info-label">Farm</div><div class="info-value">{{ farm.name }}</div></div>
+<div class="info-item"><div class="info-label">Contract / Ref</div><div class="info-value">{{ farm.display_reference }}</div></div>
+<div class="info-item"><div class="info-label">Owner</div><div class="info-value">{{ farm.owner_name }}</div></div>
+<div class="info-item"><div class="info-label">Tonnage</div><div class="info-value">{{ farm.estimated_tonnage }}kg</div></div>
+<div class="info-item"><div class="info-label">Fish</div><div class="info-value">{{ farm.get_fish_type_display }}</div></div>
+<div class="info-item"><div class="info-label">Location</div><div class="info-value">{{ farm.location }}</div></div>
+{% if can_view_prices %}<div class="info-item"><div class="info-label">Proposed Price (T)</div><div class="info-value">{% if farm.proposed_price_toman %}{{ farm.proposed_price_toman|floatformat:0|intcomma }}{% else %}N/A{% endif %}</div></div>{% endif %}
+</div>{% if farm.description %}<div class="mt-3 p-3 rounded" style="background:var(--bg-body)"><small>{{ farm.description }}</small></div>{% endif %}</div></div></div>
+<div class="col-lg-6"><div class="form-card"><div class="form-header"><h4><i class="bi bi-shield-check me-2"></i>{{ approval_type }} Review</h4></div><div class="form-body"><form method="post">{% csrf_token %}
+<div class="form-group"><label>Decision</label><div class="d-flex gap-3 mt-2"><div class="form-check"><input class="form-check-input" type="radio" name="action" value="approve" id="ap" checked><label class="form-check-label text-success fw-semibold" for="ap"><i class="bi bi-check-circle"></i> Approve</label></div><div class="form-check"><input class="form-check-input" type="radio" name="action" value="reject" id="rj"><label class="form-check-label text-danger fw-semibold" for="rj"><i class="bi bi-x-circle"></i> Reject</label></div></div></div>
+{% if form.final_price_toman %}<div class="form-group"><label>{{ form.final_price_toman.label }}</label>{{ form.final_price_toman }}{% if form.final_price_toman.errors %}<small class="text-danger d-block mt-1">{{ form.final_price_toman.errors.0 }}</small>{% endif %}<small class="text-muted d-block mt-1">Required when approving.</small></div>{% endif %}
+<div class="form-group"><label>Notes</label>{{ form.notes }}</div>
+<div class="d-flex gap-3"><button type="submit" class="btn btn-primary-custom"><i class="bi bi-send me-1"></i>Submit</button><a href="{% url 'farm_detail' farm.pk %}" class="btn btn-outline-custom">Cancel</a></div>
+</form></div></div></div></div>
+{% endblock %}

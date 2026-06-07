@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block breadcrumb %}<div class="breadcrumb-custom"><a href="{% url 'dashboard' %}">Dashboard</a><span class="separator">/</span><a href="{% url 'farm_detail' farm.pk %}">{{ farm.name }}</a><span class="separator">/</span><span>Assign</span></div>{% endblock %}
+{% block content %}
+<div class="row g-4">
+<div class="col-lg-5"><div class="data-card"><div class="card-header-custom"><h6>{{ farm.name }}</h6></div><div class="card-body-custom"><p><strong>Owner:</strong> {{ farm.owner_name }}</p><p><strong>Tonnage:</strong> {{ farm.estimated_tonnage }}kg</p><p><strong>Location:</strong> {{ farm.location }}</p></div></div></div>
+<div class="col-lg-7"><div class="form-card"><div class="form-header"><h4><i class="bi bi-person-badge me-2"></i>{{ title }}</h4></div><div class="form-body"><form method="post">{% csrf_token %}
+{% for f in form %}<div class="form-group"><label>{{ f.label }}</label>{{ f }}{% if f.help_text %}<small class="text-muted d-block mt-1">{{ f.help_text }}</small>{% endif %}</div>{% endfor %}
+<div class="d-flex gap-3"><button type="submit" class="btn btn-primary-custom"><i class="bi bi-check-lg me-1"></i>Assign</button><a href="{% url 'farm_detail' farm.pk %}" class="btn btn-outline-custom">Cancel</a></div>
+</form></div></div></div></div>
+{% endblock %}

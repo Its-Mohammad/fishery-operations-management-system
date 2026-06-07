@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content_no_auth %}
+<div class="login-page"><div class="login-card text-center">
+<div class="login-logo"><div class="logo-icon" style="background:var(--gradient-danger)">🔒</div><h3>Account Locked</h3><p class="text-danger">Too many failed attempts. Try again later.</p></div>
+<a href="{% url 'login' %}" class="btn btn-outline-custom mt-3">Try Again</a>
+</div></div>
+{% endblock %}

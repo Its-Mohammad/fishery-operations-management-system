@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ farm.display_reference }} Report</title>
+    <style>
+        body{font-family:Arial,sans-serif;color:#111827;margin:28px;background:#fff}
+        .header{display:flex;justify-content:space-between;border-bottom:3px solid #111827;padding-bottom:14px;margin-bottom:22px}
+        h1{margin:0;font-size:28px} h2{font-size:17px;margin:24px 0 8px;border-bottom:1px solid #d1d5db;padding-bottom:6px}
+        .muted{color:#6b7280}.badge{display:inline-block;padding:5px 10px;border-radius:999px;background:#eef2ff;color:#3730a3;font-weight:700;font-size:12px}
+        table{width:100%;border-collapse:collapse;margin-bottom:12px} th,td{border:1px solid #d1d5db;padding:7px 8px;font-size:12px;text-align:left;vertical-align:top} th{background:#f3f4f6}
+        .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.box{border:1px solid #d1d5db;padding:8px}.label{font-size:10px;text-transform:uppercase;color:#6b7280}.value{font-weight:700;margin-top:3px}
+        @media print{.no-print{display:none} body{margin:12mm}}
+    </style>
+</head>
+<body>
+<button class="no-print" onclick="window.print()" style="float:right;padding:8px 12px">Print / Save as PDF</button>
+<div class="header">
+    <div><h1>{{ farm.name }}</h1><div class="muted">{{ farm.display_reference }} / {{ farm.owner_name }} / {{ farm.location }}</div></div>
+    <div><span class="badge">{{ farm.get_status_display }}</span><div class="muted" style="margin-top:8px">Generated {% now "Y-m-d H:i" %}</div></div>
+</div>
+
+<h2>Farm Information</h2>
+<div class="grid">
+    <div class="box"><div class="label">Registered By</div><div class="value">{{ farm.created_by.display_name|default:"N/A" }}</div></div>
+    <div class="box"><div class="label">Registered At</div><div class="value">{{ farm.created_at|date:"Y-m-d H:i" }}</div></div>
+    <div class="box"><div class="label">Fish Type</div><div class="value">{{ farm.get_fish_type_display }}</div></div>
+    <div class="box"><div class="label">Estimated Tonnage</div><div class="value">{{ farm.estimated_tonnage }} kg</div></div>
+    <div class="box"><div class="label">Weight Range</div><div class="value">{{ farm.weight_range|default:"N/A" }}</div></div>
+    <div class="box"><div class="label">Contract</div><div class="value">{{ farm.contract_number|default:"N/A" }}</div></div>
+</div>
+
+<h2>Inspections</h2>
+<table><thead><tr><th>Date</th><th>Inspector</th><th>Result</th><th>Temp</th><th>Health</th><th>Fillet</th><th>Final Tonnage</th><th>Range</th></tr></thead><tbody>
+{% for i in inspections %}<tr><td>{{ i.inspection_date|date:"Y-m-d H:i"|default:"-" }}</td><td>{{ i.inspector.display_name }}</td><td>{{ i.get_result_display }}</td><td>{{ i.water_temperature|default:"-" }}</td><td>{{ i.fish_health_status|default:"-" }}</td><td>{{ i.fillet_color|default:"-" }}</td><td>{{ i.estimated_final_tonnage|default:"-" }}</td><td>{{ i.approximate_weight_range|default:"-" }}</td></tr>{% empty %}<tr><td colspan="8">No inspections</td></tr>{% endfor %}
+</tbody></table>
+
+<h2>Lab Results</h2>
+<table><thead><tr><th>Type</th><th>Result</th><th>Lab</th><th>Test Date</th><th>Uploaded By</th></tr></thead><tbody>
+{% for l in lab_results %}<tr><td>{{ l.get_lab_type_display }}</td><td>{{ l.get_result_display }}</td><td>{{ l.lab_name|default:"-" }}</td><td>{{ l.test_date|date:"Y-m-d"|default:"-" }}</td><td>{{ l.uploaded_by.display_name|default:"-" }}</td></tr>{% empty %}<tr><td colspan="5">No lab results</td></tr>{% endfor %}
+</tbody></table>
+
+<h2>Harvest</h2>
+<table><thead><tr><th>Date</th><th>Quantity</th><th>Driver</th><th>Full Boxes</th><th>By</th></tr></thead><tbody>
+{% for h in harvest_logs %}<tr><td>{{ h.harvest_date|date:"Y-m-d" }}</td><td>{{ h.quantity_kg }} kg</td><td>{{ h.driver_name|default:"-" }}</td><td>{{ h.number_of_full_boxes }}</td><td>{{ h.logged_by.display_name|default:"-" }}</td></tr>{% empty %}<tr><td colspan="5">No harvest logs</td></tr>{% endfor %}
+</tbody></table>
+
+<h2>Processing</h2>
+<table><thead><tr><th>Date</th><th>Site</th><th>Batch</th><th>Total</th><th>Fish Without Box</th><th>By</th></tr></thead><tbody>
+{% for p in processing_records %}<tr><td>{{ p.processing_date|date:"Y-m-d" }}</td><td>{{ p.site|default:"-" }}</td><td>{{ p.batch_number|default:"-" }}</td><td>{{ p.total_tonnage }} kg</td><td>{{ p.fish_without_box_kg }} kg</td><td>{{ p.processed_by.display_name|default:"-" }}</td></tr>{% empty %}<tr><td colspan="6">No processing records</td></tr>{% endfor %}
+</tbody></table>
+
+<h2>Transport</h2>
+<table><thead><tr><th>Date</th><th>Type</th><th>Destination / Factory</th><th>Total Cost</th><th>By</th></tr></thead><tbody>
+{% for t in transportations %}<tr><td>{{ t.transport_date|date:"Y-m-d" }}</td><td>{{ t.get_transport_type_display }}</td><td>{{ t.destination|default:t.ice_factory_name }}</td><td>{{ t.total_cost }}</td><td>{{ t.logged_by.display_name|default:"-" }}</td></tr>{% empty %}<tr><td colspan="5">No transport records</td></tr>{% endfor %}
+</tbody></table>
+
+<h2>Document Versions</h2>
+<table><thead><tr><th>Uploaded</th><th>Category</th><th>Title</th><th>By</th><th>Notes</th></tr></thead><tbody>
+{% for d in documents %}<tr><td>{{ d.uploaded_at|date:"Y-m-d H:i" }}</td><td>{{ d.get_category_display }}</td><td>{{ d.title }}</td><td>{{ d.uploaded_by.display_name|default:"-" }}</td><td>{{ d.notes|default:"-" }}</td></tr>{% empty %}<tr><td colspan="5">No documents</td></tr>{% endfor %}
+</tbody></table>
+</body>
+</html>

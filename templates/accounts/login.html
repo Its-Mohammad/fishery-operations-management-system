@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Login{% endblock %}
+{% block content_no_auth %}
+<div class="login-page"><div class="login-card">
+<div class="login-logo"><div class="logo-icon">🐟</div><h3>FMS Login</h3><p>Fishery Management System</p></div>
+{% if messages %}{% for msg in messages %}<div class="alert alert-{{ msg.tags }} alert-dismissible fade show mb-3" role="alert" style="border-radius:10px;font-size:13px">{{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}{% endif %}
+<form method="post">{% csrf_token %}
+<div class="mb-3"><label class="form-label fw-semibold" style="font-size:12px">Username</label>{{ form.username }}</div>
+<div class="mb-4"><label class="form-label fw-semibold" style="font-size:12px">Password</label>{{ form.password }}</div>
+<button type="submit" class="btn btn-primary-custom w-100 py-3"><i class="bi bi-box-arrow-in-right me-2"></i>Sign In</button>
+</form>
+<div class="text-center mt-3"><small class="text-muted">FMS v3.0 &middot; <span class="kbd">Alt</span>+<span class="kbd">K</span> for shortcuts</small></div>
+</div></div>
+{% endblock %}

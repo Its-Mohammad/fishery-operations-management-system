@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{{ farm.name }}{% endblock %}
+{% block page_title %}Farm Details{% endblock %}
+{% block breadcrumb %}<div class="breadcrumb-custom"><a href="{% url 'dashboard' %}">Dashboard</a><span class="separator">/</span><a href="{% url 'farm_list' %}">Farms</a><span class="separator">/</span><span>{{ farm.name }}</span></div>{% endblock %}
+{% block content %}
+<div class="data-card mb-3"><div class="card-body-custom">
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+<div><h3 class="mb-1 fw-bold">{{ farm.name }}</h3><p class="mb-1"><code>{% if farm.contract_number %}<a href="{% url 'contract_detail' farm.contract_number %}">{{ farm.display_reference }}</a>{% else %}{{ farm.display_reference }}{% endif %}</code></p><p class="mb-0" style="color:var(--text-secondary)"><i class="bi bi-person me-1"></i>{{ farm.owner_name }} · <i class="bi bi-geo-alt me-1"></i>{{ farm.location }}</p></div>
+<div class="w-100" style="color:var(--text-secondary)"><i class="bi bi-person-plus me-1"></i>Registered by: <strong>{{ farm.created_by.display_name|default:"N/A" }}</strong>{% if farm.created_at %} / {{ farm.created_at|date:"M d, Y H:i" }}{% endif %}</div>
+{% if farm.harvest_locked %}<div class="w-100"><span class="status-badge completed"><i class="bi bi-check-circle-fill me-1"></i>Contract finished by {{ farm.harvest_locked_by.display_name|default:"Deputy" }}{% if farm.harvest_locked_at %} / {{ farm.harvest_locked_at|date:"M d, Y H:i" }}{% endif %}</span></div>{% endif %}
+<div class="text-end">{% include "farms/components/status_badge.html" with status=farm.status %}
+<div class="progress mt-2" style="height:5px;width:120px"><div class="progress-bar" style="width:{{ farm.progress_percentage }}%"></div></div>
+<small style="color:var(--text-secondary)">{{ farm.progress_percentage }}%</small>
+</div></div></div></div>
+
+<div class="mb-3 d-flex flex-wrap gap-2 no-print">
+<a href="{% url 'export_farm_detail' farm.pk %}" class="btn btn-outline-custom btn-sm"><i class="bi bi-download me-1"></i>Excel</a>
+<a href="{% url 'farm_print_report' farm.pk %}" class="btn btn-outline-custom btn-sm" target="_blank"><i class="bi bi-filetype-pdf me-1"></i>PDF / Print Report</a>
+<button id="printBtn" class="btn btn-outline-custom btn-sm"><i class="bi bi-printer me-1"></i>Print</button>
+
+{% if user.role == 'contract_manager' or user.is_superuser %}
+{% if farm.status == 'pending' %}<a href="{% url 'contract_initial_approval' farm.pk %}" class="btn btn-success-custom btn-sm">Contracts Approval</a>{% endif %}
+{% if farm.status == 'awaiting_contract' %}<a href="{% url 'upload_contract_info' farm.pk %}" class="btn btn-primary-custom btn-sm"><i class="bi bi-file-earmark-text me-1"></i>Upload Contract</a>{% endif %}
+{% endif %}
+
+{% if user.role == 'fishery_manager' or user.is_superuser %}
+{% if farm.status == 'contract_manager_approved' %}<a href="{% url 'manager_approval' farm.pk %}" class="btn btn-success-custom btn-sm">Manager Review</a>{% endif %}
+{% endif %}
+
+{% if user.role == 'qc_manager' or user.is_superuser %}
+{% if farm.status == 'manager_approved' or farm.status == 'deputy_approved' %}<a href="{% url 'assign_inspector' farm.pk %}" class="btn btn-primary-custom btn-sm">Assign Inspector</a>{% endif %}
+{% if can_add_harvest_inspector %}<a href="{% url 'assign_harvest_inspector' farm.pk %}" class="btn btn-primary-custom btn-sm">{% if farm.status == 'lab_approved' %}Assign Harvest{% else %}Add Harvest Inspector{% endif %}</a>{% endif %}
+{% if farm.status == 'processing_complete' %}<a href="{% url 'mark_completed' farm.pk %}" class="btn btn-success-custom btn-sm" onclick="return confirmAction('Finalize?')">Mark Complete</a>{% endif %}
+{% endif %}
+
+{% if user.role == 'inspector' or user.is_superuser %}
+{% if farm.status == 'inspector_assigned' %}{% for insp in pending_inspections_for_user %}<a href="{% url 'inspection_form' farm.pk insp.pk %}" class="btn btn-primary-custom btn-sm">Inspect</a>{% endfor %}{% endif %}
+{% if farm.status == 'contract_uploaded' %}{% for insp in pending_contract_confirmations_for_user %}<a href="{% url 'upload_contract_confirmation' farm.pk insp.pk %}" class="btn btn-primary-custom btn-sm"><i class="bi bi-pen me-1"></i>Upload Confirmation</a>{% endfor %}{% endif %}
+{% if farm.status == 'contract_confirmed' %}{% for insp in pending_sample_confirmations_for_user %}<a href="{% url 'confirm_sample_sent' farm.pk insp.pk %}" class="btn btn-primary-custom btn-sm">Sample Sent</a>{% endfor %}{% endif %}
+{% endif %}
+
+{% if user.role == 'lab_controller' or user.is_superuser %}
+{% if farm.status == 'sample_sent' %}<a href="{% url 'upload_lab_results' farm.pk %}" class="btn btn-primary-custom btn-sm">Lab Results</a>{% endif %}
+{% endif %}
+
+{% if can_record_harvest %}<a href="{% url 'add_harvest_log' farm.pk %}" class="btn btn-primary-custom btn-sm">Harvest Log</a>
+{% endif %}
+
+{% if can_complete_harvest %}<a href="{% url 'complete_harvest' farm.pk %}" class="btn btn-success-custom btn-sm" onclick="return confirmAction('Complete harvest?')">Complete Harvest</a>
+{% endif %}
+
+{% if can_upload_settlement %}<a href="{% url 'upload_settlement_sheet' farm.pk %}" class="btn btn-outline-custom btn-sm"><i class="bi bi-file-earmark-arrow-up me-1"></i>Upload Settlement</a>{% endif %}
+{% if can_upload_settlement_signature %}<a href="{% url 'upload_settlement_signature' farm.pk %}" class="btn btn-primary-custom btn-sm"><i class="bi bi-pen me-1"></i>Sign Settlement</a>{% endif %}
+
+{% if can_finish_contract %}
+<form method="post" action="{% url 'finish_farm_contract' farm.pk %}" class="d-inline" onsubmit="return confirmAction('Finish this contract? Progress will become 100%, harvest will lock, and processing remains open.')">{% csrf_token %}<button type="submit" class="btn btn-success-custom btn-sm"><i class="bi bi-check-circle me-1"></i>Finish Contract</button></form>
+{% endif %}
+
+{% if user.role == 'processing_staff' or user.is_superuser %}
+{% if can_add_processing %}<a href="{% url 'add_processing' farm.pk %}" class="btn btn-primary-custom btn-sm">Upload Processing Batch</a>{% endif %}
+<a href="{% url 'upload_contract_export' %}" class="btn btn-outline-custom btn-sm"><i class="bi bi-file-earmark-arrow-up me-1"></i>Upload Contract Export</a>
+{% endif %}
+
+{% if user.role == 'processing_staff' or user.role == 'qc_manager' or user.is_superuser %}
+{% if farm.status == 'processing' %}<a href="{% url 'complete_processing' farm.pk %}" class="btn btn-success-custom btn-sm" onclick="return confirmAction('Complete processing?')">Complete Processing</a>{% endif %}
+{% endif %}
+
+{% if user.role == 'transport_staff' or user.is_superuser %}
+{% if farm.status != 'pending' and farm.status != 'rejected' %}<a href="{% url 'add_transportation' farm.pk %}" class="btn btn-outline-custom btn-sm"><i class="bi bi-truck me-1"></i>Transport</a>{% endif %}
+{% endif %}
+</div>
+
+<ul class="nav farm-tabs mb-3 border-bottom no-print" role="tablist">
+<li class="nav-item"><a class="nav-link {% if active_tab == 'overview' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#overview"><i class="bi bi-info-circle"></i> Overview</a></li>
+<li class="nav-item"><a class="nav-link {% if active_tab == 'map' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#map"><i class="bi bi-geo-alt"></i> Map</a></li>
+<li class="nav-item"><a class="nav-link {% if active_tab == 'workflow' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#workflow"><i class="bi bi-diagram-3"></i> Workflow</a></li>
+<li class="nav-item"><a class="nav-link {% if active_tab == 'contracts' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#contracts"><i class="bi bi-file-earmark-text"></i> Contracts</a></li>
+<li class="nav-item"><a class="nav-link {% if active_tab == 'inspections' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#inspections"><i class="bi bi-clipboard-check"></i> Inspect</a></li>
+<li class="nav-item"><a class="nav-link {% if active_tab == 'harvest' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#harvest"><i class="bi bi-water"></i> Harvest</a></li>
+<li class="nav-item"><a class="nav-link {% if active_tab == 'processing' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#processing"><i class="bi bi-gear"></i> Process</a></li>
+<li class="nav-item"><a class="nav-link {% if active_tab == 'transport' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#transport"><i class="bi bi-truck"></i> Transport</a></li>
+<li class="nav-item"><a class="nav-link {% if active_tab == 'activity' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#activity"><i class="bi bi-clock-history"></i> Log</a></li>
+</ul>
+
+<div class="tab-content">
+<div class="tab-pane fade {% if active_tab == 'overview' %}show active{% endif %}" id="overview">
+<div class="row g-3">
+<div class="col-md-8"><div class="data-card"><div class="card-header-custom"><h6>Farm Information</h6></div><div class="card-body-custom"><div class="info-grid">
+<div class="info-item"><div class="info-label">Contract / Ref</div><div class="info-value">{% if farm.contract_number %}<a href="{% url 'contract_detail' farm.contract_number %}">{{ farm.display_reference }}</a>{% else %}{{ farm.display_reference }}{% endif %}</div></div>
+<div class="info-item"><div class="info-label">Original Ref</div><div class="info-value">{{ farm.reference_number }}</div></div>
+<div class="info-item"><div class="info-label">Name</div><div class="info-value">{{ farm.name }}</div></div>
+<div class="info-item"><div class="info-label">Owner</div><div class="info-value">{{ farm.owner_name }}</div></div>
+<div class="info-item"><div class="info-label">Phone</div><div class="info-value">{{ farm.owner_phone|default:"N/A" }}</div></div>
+<div class="info-item"><div class="info-label">Location</div><div class="info-value">{{ farm.location }}</div></div>
+<div class="info-item"><div class="info-label">Fish Type</div><div class="info-value">{{ farm.get_fish_type_display }}</div></div>
+<div class="info-item"><div class="info-label">Estimated Tonnage</div><div class="info-value">{{ farm.estimated_tonnage }}kg</div></div>
+<div class="info-item"><div class="info-label">Weight Range</div><div class="info-value">{{ farm.weight_range|default:"N/A" }}</div></div>
+<div class="info-item"><div class="info-label">Area</div><div class="info-value">{{ farm.farm_area|default:"N/A" }}</div></div>
+<div class="info-item"><div class="info-label">Ponds</div><div class="info-value">{{ farm.number_of_ponds|default:"N/A" }}</div></div>
+<div class="info-item"><div class="info-label">Water Source</div><div class="info-value">{{ farm.water_source|default:"N/A" }}</div></div>
+{% if can_view_prices %}
+<div class="info-item"><div class="info-label">Proposed Price (T)</div><div class="info-value">{% if farm.proposed_price_toman %}{{ farm.proposed_price_toman|floatformat:0|intcomma }}{% else %}N/A{% endif %}</div></div>
+<div class="info-item"><div class="info-label">Final Price (T)</div><div class="info-value">{% if farm.final_price_toman %}{{ farm.final_price_toman|floatformat:0|intcomma }}{% else %}N/A{% endif %}</div></div>
+{% endif %}
+<div class="info-item"><div class="info-label">Registered By</div><div class="info-value">{{ farm.created_by.display_name|default:"N/A" }}</div></div>
+<div class="info-item"><div class="info-label">Registered At</div><div class="info-value">{{ farm.created_at|date:"M d, Y H:i"|default:"N/A" }}</div></div>
+<div class="info-item"><div class="info-label">Contract Number</div><div class="info-value">{% if farm.contract_number %}<a href="{% url 'contract_detail' farm.contract_number %}">{{ farm.contract_number }}</a>{% else %}N/A{% endif %}</div></div>
+<div class="info-item"><div class="info-label">Contract File</div><div class="info-value">{% if farm.contract_document %}<a href="{{ farm.contract_document.url }}" target="_blank">Open file</a>{% else %}N/A{% endif %}</div></div>
+</div></div></div></div>
+<div class="col-md-4">
+<div class="stat-card primary mb-3"><div class="stat-icon"><i class="bi bi-water"></i></div><div class="stat-value">{{ total_harvested }}<small style="font-size:12px">kg</small></div><div class="stat-label">Harvested</div></div>
+<div class="stat-card success mb-3"><div class="stat-icon"><i class="bi bi-gear"></i></div><div class="stat-value">{{ total_processed }}<small style="font-size:12px">kg</small></div><div class="stat-label">Processed</div></div>
+<div class="stat-card warning mb-3"><div class="stat-icon"><i class="bi bi-box-arrow-up-right"></i></div><div class="stat-value">{{ total_exported }}<small style="font-size:12px">kg</small></div><div class="stat-label">Exported</div></div>
+<div class="stat-card danger"><div class="stat-icon"><i class="bi bi-truck"></i></div><div class="stat-value">{{ total_transport_cost|floatformat:0|intcomma }}<small style="font-size:12px">T</small></div><div class="stat-label">Transport Cost (T)</div></div>
+{% if farm.finish_snapshot %}<div class="data-card mt-3"><div class="card-header-custom"><h6>Finish Snapshot</h6></div><div class="card-body-custom"><div class="small" style="color:var(--text-secondary)">Frozen when Deputy finished the contract.</div><div class="mt-2"><strong>{{ farm.finish_snapshot.total_harvested_kg }}</strong> kg harvested / <strong>{{ farm.finish_snapshot.total_processed_kg }}</strong> kg processed</div><div class="small mt-1">Docs: {{ farm.finish_snapshot.documents_count }} / Transport: {{ farm.finish_snapshot.total_transport_cost }}</div></div></div>{% endif %}
+<div class="data-card mt-3"><div class="card-header-custom"><h6>Stage Lock</h6></div><div class="card-body-custom">
+<div class="small mb-2" style="color:var(--text-secondary)">Current status: <strong>{{ farm.get_status_display }}</strong></div>
+{% if farm.harvest_locked %}<span class="status-badge completed">Contract finished; processing remains open</span>{% elif farm.status == 'sample_sent' %}<span class="status-badge pending">Waiting for two approved lab results</span>{% elif farm.status == 'harvest_assigned' and not harvest_logs %}<span class="status-badge pending">Processing locked until first harvest log</span>{% elif can_add_processing %}<span class="status-badge success">Processing is available</span>{% elif farm.status == 'completed' %}<span class="status-badge completed">Workflow completed</span>{% else %}<span class="status-badge info">Next action is controlled by role and assignment</span>{% endif %}
+</div></div>
+</div>
+</div>
+</div>
+
+<div class="tab-pane fade {% if active_tab == 'map' %}show active{% endif %}" id="map">
+<div class="data-card"><div class="card-header-custom"><h6><i class="bi bi-geo-alt me-1"></i>Farm Location</h6></div><div class="card-body-custom">
+{% if farm.latitude and farm.longitude %}
+<div id="farmMap" class="map-container"></div>
+<div class="mt-2 d-flex gap-3"><span class="badge bg-light text-dark"><i class="bi bi-geo me-1"></i>Lat: {{ farm.latitude }}</span><span class="badge bg-light text-dark"><i class="bi bi-geo me-1"></i>Lng: {{ farm.longitude }}</span></div>
+{% else %}
+<div class="map-fallback"><div class="coords"><i class="bi bi-geo-alt"></i><p>No coordinates available for this farm</p></div></div>
+{% endif %}
+</div></div></div>
+
+<div class="tab-pane fade {% if active_tab == 'workflow' %}show active{% endif %}" id="workflow"><div class="data-card"><div class="card-header-custom"><h6>Workflow</h6></div><div class="card-body-custom">{% include "farms/components/timeline.html" %}</div></div></div>
+
+<div class="tab-pane fade {% if active_tab == 'contracts' %}show active{% endif %}" id="contracts">
+<div class="row g-3">
+<div class="col-lg-6">
+<div class="data-card h-100">
+<div class="card-header-custom"><h6><i class="bi bi-file-earmark-text me-1"></i>Contract Record</h6></div>
+<div class="card-body-custom">
+<div class="info-grid">
+<div class="info-item"><div class="info-label">Contract Number</div><div class="info-value">{% if farm.contract_number %}<a href="{% url 'contract_detail' farm.contract_number %}">{{ farm.contract_number }}</a>{% else %}N/A{% endif %}</div></div>
+<div class="info-item"><div class="info-label">Uploaded By</div><div class="info-value">{{ farm.contract_uploaded_by.display_name|default:"N/A" }}</div></div>
+<div class="info-item"><div class="info-label">Uploaded At</div><div class="info-value">{{ farm.contract_uploaded_at|date:"M d, Y H:i"|default:"N/A" }}</div></div>
+{% if can_view_prices %}<div class="info-item"><div class="info-label">Final Price (T)</div><div class="info-value">{% if farm.final_price_toman %}{{ farm.final_price_toman|floatformat:0|intcomma }}{% else %}N/A{% endif %}</div></div>{% endif %}
+<div class="info-item"><div class="info-label">Contract Notes</div><div class="info-value">{{ farm.contract_notes|default:"N/A" }}</div></div>
+</div>
+<div class="mt-3 d-flex flex-wrap gap-2">
+{% if farm.contract_document %}<a href="{{ farm.contract_document.url }}" class="btn btn-primary-custom btn-sm" target="_blank"><i class="bi bi-download me-1"></i>Download Contract</a>{% else %}<span class="status-badge pending">No contract file uploaded</span>{% endif %}
+</div>
+</div>
+</div>
+</div>
+<div class="col-12"><div class="data-card">
+<div class="card-header-custom"><h6><i class="bi bi-person-vcard me-1"></i>Contractor Information</h6></div>
+<div class="card-body-custom"><div class="info-grid">
+<div class="info-item"><div class="info-label">National ID</div><div class="info-value">{{ farm.contractor_national_id|default:"N/A" }}</div></div>
+<div class="info-item"><div class="info-label">Birth Certificate No.</div><div class="info-value">{{ farm.contractor_birth_certificate_no|default:"N/A" }}</div></div>
+<div class="info-item"><div class="info-label">Phone</div><div class="info-value">{{ farm.contractor_phone|default:"N/A" }}</div></div>
+<div class="info-item"><div class="info-label">SHEBA</div><div class="info-value">{{ farm.contractor_sheba|default:"N/A" }}</div></div>
+<div class="info-item"><div class="info-label">Bank Name</div><div class="info-value">{{ farm.contractor_bank_name|default:"N/A" }}</div></div>
+<div class="info-item"><div class="info-label">Farm Exact Address</div><div class="info-value">{{ farm.contractor_farm_address|default:"N/A" }}</div></div>
+<div class="info-item"><div class="info-label">Home Address</div><div class="info-value">{{ farm.contractor_home_address|default:"N/A" }}</div></div>
+</div></div>
+</div></div>
+<div class="col-lg-6">
+<div class="data-card h-100">
+<div class="card-header-custom"><h6><i class="bi bi-pen me-1"></i>Inspector Confirmations</h6></div>
+<div class="card-body-custom">
+{% if contract_confirmations %}
+{% for insp in contract_confirmations %}
+<div class="p-3 rounded mb-3" style="background:var(--bg-body);border:1px solid var(--border-color)">
+<div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+<div>
+<div class="fw-semibold">{{ insp.inspector.display_name|default:"Inspector" }}</div>
+<small style="color:var(--text-secondary)">Inspection #{{ insp.pk }}{% if insp.contract_confirmed_at %} · {{ insp.contract_confirmed_at|date:"M d, Y H:i" }}{% endif %}</small>
+</div>
+<a href="{{ insp.contract_confirmation_file.url }}" class="btn btn-sm btn-outline-custom" target="_blank"><i class="bi bi-download me-1"></i>Signed File</a>
+</div>
+{% if insp.contract_confirmation_notes %}<p class="mb-0 mt-2" style="color:var(--text-secondary)">{{ insp.contract_confirmation_notes }}</p>{% endif %}
+</div>
+{% endfor %}
+{% elif inspections %}
+<div class="empty-state"><h5>No Confirmations Yet</h5><p>Signed confirmations appear here after inspector upload.</p></div>
+{% else %}
+<div class="empty-state"><h5>No Inspections</h5><p>Signed confirmations appear here after inspector upload.</p></div>
+{% endif %}
+{% if not farm.contract_document and farm.status == 'awaiting_contract' %}<p class="mb-0" style="color:var(--text-secondary)">Contract upload is still pending.</p>{% endif %}
+</div>
+</div>
+</div>
+</div>
+<div class="data-card mt-3">
+<div class="card-header-custom"><h6><i class="bi bi-folder2-open me-1"></i>Document Vault</h6><span class="badge bg-light text-dark">{{ documents|length }} file{{ documents|length|pluralize }}</span></div>
+<div class="card-body-custom p-0">
+{% if documents %}
+<div class="table-responsive"><table class="table table-custom"><thead><tr><th>Uploaded</th><th>Category</th><th>Title</th><th>By</th><th>Notes</th><th>File</th></tr></thead><tbody>
+{% for doc in documents %}
+<tr><td>{{ doc.uploaded_at|date:"M d, Y H:i" }}</td><td>{{ doc.get_category_display }}</td><td>{{ doc.title }}</td><td>{{ doc.uploaded_by.display_name|default:"-" }}</td><td>{{ doc.notes|default:"-" }}</td><td><a href="{{ doc.file.url }}" class="btn btn-sm btn-outline-custom" target="_blank"><i class="bi bi-download"></i></a></td></tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}<div class="empty-state"><h5>No Documents</h5><p>Uploaded contract, confirmation, lab, harvest, and processing files will appear here.</p></div>{% endif %}
+</div>
+</div>
+</div>
+
+<div class="tab-pane fade {% if active_tab == 'inspections' %}show active{% endif %}" id="inspections">
+{% for insp in inspections %}
+<div class="data-card mb-3"><div class="card-header-custom"><h6>Inspection #{{ insp.pk }}</h6>{% include "farms/components/status_badge.html" with status=insp.result %}</div><div class="card-body-custom">
+<div class="info-grid mb-3">
+<div class="info-item"><div class="info-label">Inspector</div><div class="info-value">{{ insp.inspector.display_name }}</div></div>
+<div class="info-item"><div class="info-label">Assigned</div><div class="info-value">{{ insp.assigned_at|date:"M d, Y" }}</div></div>
+<div class="info-item"><div class="info-label">Inspection Date</div><div class="info-value">{{ insp.inspection_date|date:"M d, Y H:i"|default:"-" }}</div></div>
+<div class="info-item"><div class="info-label">Water Temperature</div><div class="info-value">{{ insp.water_temperature|default:"-" }}</div></div>
+<div class="info-item"><div class="info-label">Fish Health Status</div><div class="info-value">{{ insp.fish_health_status|default:"-" }}</div></div>
+<div class="info-item"><div class="info-label">Fillet Color</div><div class="info-value">{{ insp.fillet_color|default:"-" }}</div></div>
+<div class="info-item"><div class="info-label">Final Estimated Tonnage</div><div class="info-value">{{ insp.estimated_final_tonnage|default:"-" }}</div></div>
+<div class="info-item"><div class="info-label">Approx Weight Range</div><div class="info-value">{{ insp.approximate_weight_range|default:"-" }}</div></div>
+</div>
+{% if insp.notes %}<p style="color:var(--text-secondary);font-size:12px">{{ insp.notes }}</p>{% endif %}
+{% if farm.contract_number %}<p class="mb-2"><strong>Contract:</strong> <a href="{% url 'contract_detail' farm.contract_number %}">{{ farm.contract_number }}</a> {% if farm.contract_document %}<a href="{{ farm.contract_document.url }}" class="btn btn-sm btn-outline-custom ms-2" target="_blank"><i class="bi bi-paperclip"></i></a>{% endif %}</p>{% endif %}
+{% if insp.contract_confirmation_file %}<p class="mb-2"><strong>Signed confirmation:</strong> <a href="{{ insp.contract_confirmation_file.url }}" target="_blank">Open file</a>{% if insp.contract_confirmed_at %} · {{ insp.contract_confirmed_at|date:"M d, Y H:i" }}{% endif %}</p>{% endif %}
+{% if insp.sample_sent %}
+<span class="status-badge success">Sample sent {{ insp.sample_sent_at|date:"M d" }}</span>
+<div class="info-grid mt-3">
+<div class="info-item"><div class="info-label">Farm Test Code</div><div class="info-value">{{ insp.farm_test_code|default:"-" }}</div></div>
+<div class="info-item"><div class="info-label">Technical Manager Phone</div><div class="info-value">{{ insp.technical_manager_phone|default:"-" }}</div></div>
+<div class="info-item"><div class="info-label">Labs Sent To</div><div class="info-value">{{ insp.sent_laboratories|linebreaksbr }}</div></div>
+<div class="info-item"><div class="info-label">Sample Count</div><div class="info-value">{{ insp.sample_count|default:"-" }}</div></div>
+<div class="info-item"><div class="info-label">Sample Description</div><div class="info-value">{{ insp.sample_description|default:"-" }}</div></div>
+</div>
+{% endif %}
+{% if insp.report_file %}<a href="{{ insp.report_file.url }}" class="btn btn-sm btn-outline-custom ms-2" target="_blank"><i class="bi bi-download"></i></a>{% endif %}
+</div></div>
+{% empty %}<div class="data-card"><div class="empty-state"><i class="bi bi-clipboard"></i><h5>No Inspections</h5></div></div>{% endfor %}
+
+<div class="data-card mt-3"><div class="card-header-custom"><h6>Lab Results</h6><div class="d-flex gap-2"><span class="status-badge {% if 'microbial' in approved_lab_types %}success{% else %}pending{% endif %}">Microbial</span><span class="status-badge {% if 'antibiotic_residue' in approved_lab_types %}success{% else %}pending{% endif %}">Antibiotic Residue</span></div></div><div class="card-body-custom p-0">
+{% if lab_results %}
+<table class="table table-custom"><thead><tr><th>Type</th><th>Result</th><th>Lab</th><th>Date</th><th>Files</th></tr></thead><tbody>{% for lr in lab_results %}<tr><td>{{ lr.get_lab_type_display }}</td><td>{% include "farms/components/status_badge.html" with status=lr.result %}</td><td>{{ lr.lab_name|default:"-" }}</td><td>{{ lr.test_date|date:"M d, Y"|default:"-" }}</td><td><a href="{{ lr.result_document.url }}" class="btn btn-sm btn-outline-custom" target="_blank"><i class="bi bi-download"></i></a>{% if lr.additional_document %}<a href="{{ lr.additional_document.url }}" class="btn btn-sm btn-outline-custom ms-1" target="_blank"><i class="bi bi-paperclip"></i></a>{% endif %}</td></tr>{% endfor %}</tbody></table>
+{% else %}<div class="empty-state"><h5>No Lab Results</h5></div>{% endif %}
+</div></div>
+</div>
+
+<div class="tab-pane fade {% if active_tab == 'harvest' %}show active{% endif %}" id="harvest">
+{% if farm.harvest_locked %}<div class="alert alert-custom alert-warning"><i class="bi bi-check-circle-fill me-1"></i>Contract is finished by Deputy General Manager. New harvest logs are disabled; processing remains available.</div>{% endif %}
+<div class="data-card mb-3"><div class="card-header-custom"><h6><i class="bi bi-receipt-cutoff me-1"></i>Settlement Flow</h6><div class="d-flex gap-2 flex-wrap">{% if can_upload_settlement %}<a href="{% url 'upload_settlement_sheet' farm.pk %}" class="btn btn-sm btn-outline-custom">Upload Sheet</a>{% endif %}{% if can_upload_settlement_signature %}<a href="{% url 'upload_settlement_signature' farm.pk %}" class="btn btn-sm btn-primary-custom">Upload Signed File</a>{% endif %}</div></div><div class="card-body-custom"><div class="row g-3">
+<div class="col-md-6"><div class="info-item h-100"><div class="info-label">Settlement Sheet</div><div class="info-value">{% if farm.settlement_sheet %}<a href="{{ farm.settlement_sheet.url }}" target="_blank">Open file</a>{% if farm.settlement_uploaded_at %}<br><small style="color:var(--text-secondary)">Uploaded by {{ farm.settlement_uploaded_by.display_name|default:"-" }} / {{ farm.settlement_uploaded_at|date:"M d, Y H:i" }}</small>{% endif %}{% else %}<span class="status-badge pending">Waiting for Contracts Manager</span>{% endif %}</div></div></div>
+<div class="col-md-6"><div class="info-item h-100"><div class="info-label">Signed Settlement</div><div class="info-value">{% if farm.settlement_signed_file %}<a href="{{ farm.settlement_signed_file.url }}" target="_blank">Open signed file</a>{% if farm.settlement_signed_at %}<br><small style="color:var(--text-secondary)">Uploaded by {{ farm.settlement_signed_by.display_name|default:"-" }} / {{ farm.settlement_signed_at|date:"M d, Y H:i" }}</small>{% endif %}{% elif farm.settlement_sheet %}<span class="status-badge pending">Waiting for harvest inspector signature upload</span>{% else %}<span class="status-badge info">Starts after settlement sheet upload</span>{% endif %}</div></div></div>
+{% if farm.settlement_notes or farm.settlement_signature_notes %}<div class="col-12"><div class="small" style="color:var(--text-secondary)">{% if farm.settlement_notes %}<strong>Sheet notes:</strong> {{ farm.settlement_notes }}{% endif %}{% if farm.settlement_signature_notes %}<br><strong>Signature notes:</strong> {{ farm.settlement_signature_notes }}{% endif %}</div></div>{% endif %}
+</div></div></div>
+{% if harvest_assignments %}<div class="data-card mb-3"><div class="card-header-custom"><h6>Assignments</h6></div><div class="card-body-custom">{% for a in harvest_assignments %}<div class="p-2 rounded mb-2" style="background:var(--bg-body)"><strong>#{{ a.pk }}</strong> {{ a.assigned_at|date:"M d" }} - {% for hi in a.inspectors.all %}<span class="badge bg-primary">{{ hi.inspector.display_name }}</span> {% endfor %}</div>{% endfor %}</div></div>{% endif %}
+<div class="data-card"><div class="card-header-custom"><h6>Harvest Logs</h6></div><div class="card-body-custom p-0">{% if harvest_logs %}<table class="table table-custom"><thead><tr><th>Date</th><th>Qty</th><th>Fish</th><th>Driver</th><th>Full Boxes</th><th>By</th><th>File</th></tr></thead><tbody>{% for l in harvest_logs %}<tr><td>{{ l.harvest_date|date:"M d" }}</td><td><strong>{{ l.quantity_kg }}kg</strong></td><td>{{ l.fish_type|default:"-" }}</td><td>{{ l.driver_name|default:"-" }}</td><td>{{ l.number_of_full_boxes }}</td><td>{{ l.logged_by.display_name }}</td><td>{% if l.excel_file %}<a href="{{ l.excel_file.url }}" class="btn btn-sm btn-outline-custom" target="_blank"><i class="bi bi-file-earmark-excel"></i></a>{% else %}-{% endif %}</td></tr>{% endfor %}</tbody></table>{% else %}<div class="empty-state"><h5>No Logs</h5></div>{% endif %}</div></div></div>
+
+<div class="tab-pane fade {% if active_tab == 'processing' %}show active{% endif %}" id="processing">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
+<div><h5 class="mb-1">Processing Control Center</h5><p class="mb-0" style="color:var(--text-secondary)">Automatic extraction from raw Excel files plus manual export registration and site-level inventory.</p></div>
+<div class="d-flex gap-2">
+{% if can_add_processing %}<a href="{% url 'add_processing' farm.pk %}" class="btn btn-primary-custom btn-sm"><i class="bi bi-upload me-1"></i>Upload Batch</a>{% endif %}
+{% if user.role == 'processing_staff' or user.is_superuser %}<a href="{% url 'upload_contract_export' %}" class="btn btn-outline-custom btn-sm"><i class="bi bi-file-earmark-arrow-up me-1"></i>Contract Export</a>{% endif %}
+</div>
+</div>
+{% if user.role == 'processing_staff' and not can_add_processing %}
+<div class="alert alert-custom alert-info">Processing opens after the first harvest log is registered.</div>
+{% endif %}
+
+{% if processing_site_summaries %}
+{% for site_summary in processing_site_summaries %}
+<div class="data-card mb-3"><div class="card-header-custom"><h6><i class="bi bi-buildings me-1"></i>{{ site_summary.site.name }} Inventory</h6><span class="badge bg-light text-dark">{{ site_summary.total_current_weight }} kg / {{ site_summary.total_current_boxes }} box</span></div><div class="card-body-custom">
+<div class="processing-site-stats mb-3">
+<div class="inventory-stat-card"><span>Produced</span><strong>{{ site_summary.total_produced_weight }} kg</strong><small>{{ site_summary.total_produced_boxes }} box</small></div>
+<div class="inventory-stat-card"><span>Exported</span><strong>{{ site_summary.total_exported_weight }} kg</strong><small>{{ site_summary.total_exported_boxes }} box</small></div>
+<div class="inventory-stat-card"><span>Available</span><strong>{{ site_summary.total_current_weight }} kg</strong><small>{{ site_summary.total_current_boxes }} box</small></div>
+</div>
+<div class="table-responsive"><table class="table table-custom processing-summary-table"><thead><tr><th>Category</th><th>Produced</th><th>Produced Box</th><th>Exported</th><th>Exported Box</th><th>Current</th><th>Current Box</th></tr></thead><tbody>{% for row in site_summary.rows %}<tr><td>{{ row.label }}</td><td>{{ row.produced_weight }}</td><td>{{ row.produced_boxes }}</td><td>{{ row.exported_weight }}</td><td>{{ row.exported_boxes }}</td><td><strong>{{ row.current_weight }}</strong></td><td><strong>{{ row.current_boxes }}</strong></td></tr>{% endfor %}</tbody></table></div>
+</div></div>
+{% endfor %}
+{% endif %}
+
+<div class="data-card mb-3"><div class="card-header-custom"><h6>Processing Batches</h6><span class="badge bg-light text-dark">{{ processing_batches|length }} batch{{ processing_batches|length|pluralize }}</span></div><div class="card-body-custom">
+{% if processing_batches %}
+{% for batch in processing_batches %}
+<div class="processing-batch-card mb-3">
+<div class="processing-batch-head">
+<div><h6 class="mb-1">{{ batch.record.site|default:"Unknown site" }}{% if batch.record.loading_reference %} / Loading {{ batch.record.loading_reference }}{% endif %}</h6><small style="color:var(--text-secondary)">{{ batch.record.processing_date|date:"M d, Y" }}{% if batch.record.contract_number %} · Contract <a href="{% url 'contract_detail' batch.record.contract_number %}">{{ batch.record.contract_number }}</a>{% endif %}{% if batch.record.source_farm_name %} · Raw file farm {{ batch.record.source_farm_name }}{% endif %}</small></div>
+<div class="processing-batch-meta"><span class="badge bg-light text-dark">{{ batch.record.total_tonnage }} kg</span>{% if batch.record.excel_file %}<a href="{{ batch.record.excel_file.url }}" class="btn btn-sm btn-outline-custom" target="_blank"><i class="bi bi-file-earmark-excel"></i> Raw file</a>{% endif %}</div>
+</div>
+<div class="row g-3 mt-1"><div class="col-lg-8"><div class="table-responsive"><table class="table table-custom processing-summary-table"><thead><tr><th>Category</th><th>Weight (kg)</th><th>Box</th></tr></thead><tbody>{% for row in batch.category_rows %}<tr><td>{{ row.label }}</td><td>{{ row.weight }}</td><td>{{ row.boxes }}</td></tr>{% endfor %}</tbody></table></div></div><div class="col-lg-4"><div class="processing-metric-grid">{% for metric in batch.metric_rows %}<div class="metric-tile"><span>{{ metric.label }}</span><strong>{{ metric.value }}</strong>{% if metric.note %}<small>{{ metric.note }}</small>{% endif %}</div>{% endfor %}</div></div></div>
+{% if batch.preview_rows %}<div class="mt-3"><h6 class="mb-2">Raw file preview</h6><div class="table-responsive"><table class="table table-custom table-sm"><tbody>{% for preview_row in batch.preview_rows %}<tr>{% for value in preview_row %}<td>{{ value|default:"-" }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></div>{% endif %}
+</div>
+{% endfor %}
+{% else %}<div class="empty-state"><i class="bi bi-gear"></i><h5>No Processing Batches</h5><p>Upload the raw processing Excel file to build the system summary automatically.</p></div>{% endif %}
+</div></div>
+
+<div class="data-card"><div class="card-header-custom"><h6>Legacy Farm Export History</h6><a href="{% url 'contract_inventory' %}" class="btn btn-sm btn-outline-custom">Open Contract Inventory</a></div><div class="card-body-custom p-0">{% if processing_exports %}<div class="alert alert-custom alert-warning m-3">These are old farm-level exports. New exports are registered by contract from the Contract Inventory section.</div><div class="table-responsive"><table class="table table-custom"><thead><tr><th>Date</th><th>Site</th><th>Reference</th><th>Destination</th><th>Weight</th><th>Box</th><th>By</th></tr></thead><tbody>{% for export in processing_exports %}<tr><td>{{ export.export_date|date:"M d, Y" }}</td><td>{{ export.site }}</td><td>{{ export.reference_code|default:"Manual export" }}</td><td>{{ export.destination|default:"-" }}</td><td>{{ export.total_weight }}</td><td>{{ export.total_boxes }}</td><td>{{ export.recorded_by.display_name }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state"><h5>Contract-Based Export</h5><p>Use Contract Inventory to upload export Excel files and reduce stock by contract/caliber.</p></div>{% endif %}</div></div>
+</div>
+
+<div class="tab-pane fade {% if active_tab == 'transport' %}show active{% endif %}" id="transport">
+<div class="data-card"><div class="card-header-custom"><h6>Transportation</h6>{% if user.role == 'transport_staff' or user.is_superuser %}<a href="{% url 'add_transportation' farm.pk %}" class="btn btn-sm btn-primary-custom no-print"><i class="bi bi-plus-lg"></i></a>{% endif %}</div><div class="card-body-custom p-0">
+{% if transportations %}
+<table class="table table-custom"><thead><tr><th>Date</th><th>Type</th><th>Destination / Factory</th><th>Boxes</th><th>Costs</th><th>Description</th><th></th></tr></thead><tbody>
+{% for t in transportations %}
+<tr>
+<td>{{ t.transport_date|date:"M d, Y" }}</td>
+<td>{{ t.get_transport_type_display }}</td>
+<td>{% if t.transport_type == 'factory_transfer' %}{{ t.destination|default:"-" }}{% else %}{{ t.ice_factory_name|default:"-" }}{% endif %}</td>
+<td>{{ t.total_boxes }}</td>
+<td>
+<strong>{{ t.total_cost|floatformat:0|intcomma }} T</strong>
+<div class="small text-muted">Driver: {{ t.driver_cost|floatformat:0|intcomma }} T{% if t.transport_type == 'factory_transfer' %} · Bill of shipment: {{ t.freight_cost|floatformat:0|intcomma }} T{% else %} · Workery cost: {{ t.labor_cost|floatformat:0|intcomma }} T{% endif %}</div>
+</td>
+<td>{{ t.description|default:"-" }}</td>
+<td>{% if user.role == 'transport_staff' or user.is_superuser %}<a href="{% url 'edit_transportation' farm.pk t.pk %}" class="btn btn-sm btn-outline-custom">Edit</a>{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody></table>
+{% else %}<div class="empty-state"><h5>No Records</h5></div>{% endif %}
+</div></div></div>
+
+<div class="tab-pane fade {% if active_tab == 'activity' %}show active{% endif %}" id="activity"><div class="data-card"><div class="card-header-custom"><h6>Activity Log</h6></div><div class="card-body-custom">{% for a in activities %}<div class="activity-item"><div class="activity-dot"></div><div><div class="activity-text"><strong>{{ a.user.display_name|default:"System" }}</strong> - {{ a.action }}</div>{% if a.field_name %}<div class="small text-muted">{{ a.field_name }}: {{ a.old_value|default:"-" }} -> {{ a.new_value|default:"-" }}</div>{% endif %}{% if a.details %}<div class="small" style="color:var(--text-secondary)">{{ a.details }}</div>{% endif %}<div class="activity-time">{{ a.timestamp|date:"M d, H:i" }}</div></div></div>{% empty %}<div class="empty-state"><h5>No Activity</h5></div>{% endfor %}</div></div></div>
+</div>
+{% endblock %}
+{% block extra_js %}<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab');
+    if (tab) {
+        const element = document.querySelector('[data-bs-target="#' + tab + '"]');
+        if (element) new bootstrap.Tab(element).show();
+    }
+    document.querySelectorAll('.farm-tabs .nav-link').forEach(link => link.addEventListener('shown.bs.tab', event => {
+        const url = new URL(window.location);
+        url.searchParams.set('tab', event.target.getAttribute('data-bs-target').replace('#', ''));
+        window.history.replaceState({}, '', url);
+    }));
+    {% if farm.latitude and farm.longitude %}
+    const mapTab = document.querySelector('[data-bs-target="#map"]');
+    if (mapTab) mapTab.addEventListener('shown.bs.tab', () => initMap({{ farm.latitude }}, {{ farm.longitude }}, '{{ farm.name }}'));
+    if ('{{ active_tab }}' === 'map') initMap({{ farm.latitude }}, {{ farm.longitude }}, '{{ farm.name }}');
+    {% endif %}
+});
+</script>{% endblock %}

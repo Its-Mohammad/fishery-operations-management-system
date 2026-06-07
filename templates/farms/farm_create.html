@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Register Farm{% endblock %}
+{% block page_title %}Register New Farm{% endblock %}
+{% block breadcrumb %}<div class="breadcrumb-custom"><a href="{% url 'dashboard' %}">Dashboard</a><span class="separator">/</span><a href="{% url 'farm_list' %}">Farms</a><span class="separator">/</span><span>Register</span></div>{% endblock %}
+{% block content %}
+<div class="form-container"><div class="form-card">
+<div class="form-header"><h4><i class="bi bi-building me-2"></i>Register New Farm</h4><p>Enter farm details discovered by the fishery department</p></div>
+<div class="form-body"><form method="post">{% csrf_token %}
+<div class="row g-3">{% for field in form %}<div class="{% if field.name == 'description' or field.name == 'location' %}col-12{% else %}col-md-6{% endif %}"><div class="form-group"><label>{{ field.label }}</label>{{ field }}{% if field.errors %}<small class="text-danger">{{ field.errors.0 }}</small>{% endif %}</div></div>{% endfor %}</div>
+<div class="mt-4 d-flex gap-3"><button type="submit" class="btn btn-primary-custom"><i class="bi bi-check-lg me-1"></i>Register Farm</button><a href="{% url 'dashboard' %}" class="btn btn-outline-custom">Cancel</a></div>
+</form></div></div></div>
+{% endblock %}

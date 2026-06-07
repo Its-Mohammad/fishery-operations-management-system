@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Processing{% endblock %}
+{% block page_title %}Upload Processing Batch{% endblock %}
+{% block breadcrumb %}<div class="breadcrumb-custom"><a href="{% url 'dashboard' %}">Dashboard</a><span class="separator">/</span><a href="{% url 'farm_detail' farm.pk %}">{{ farm.name }}</a><span class="separator">/</span><span>Processing</span></div>{% endblock %}
+{% block content %}
+<div class="form-container"><div class="form-card">
+<div class="form-header"><h4><i class="bi bi-gear-wide-connected me-2"></i>Processing Batch Upload</h4><p>Upload the raw processing Excel file and let the system build the summary automatically.</p></div>
+<div class="form-body">
+<div class="alert alert-info alert-custom mb-4"><i class="bi bi-file-earmark-excel"></i><span>The Excel file is the source of truth. The system extracts the processing site, loading reference, weight ranges, by-products, and total processed weight from the uploaded file.</span></div>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+{% if form.non_field_errors %}<div class="alert alert-danger alert-custom mb-3">{{ form.non_field_errors.0 }}</div>{% endif %}
+{% if preview_data %}
+<div class="data-card mb-4"><div class="card-header-custom"><h6><i class="bi bi-eye me-1"></i>Import Preview</h6><span class="status-badge success">Ready to confirm</span></div><div class="card-body-custom">
+<div class="row g-3 mb-3">
+<div class="col-md-3"><div class="metric-tile"><span>Loading</span><strong>{{ preview_data.metadata.loading_reference|default:"-" }}</strong></div></div>
+<div class="col-md-3"><div class="metric-tile"><span>Contract</span><strong>{{ preview_data.metadata.contract_number|default:"-" }}</strong></div></div>
+<div class="col-md-3"><div class="metric-tile"><span>Site</span><strong>{{ preview_data.metadata.processing_site|default:"-" }}</strong></div></div>
+<div class="col-md-3"><div class="metric-tile"><span>Total</span><strong>{{ preview_data.total_process_weight }} kg</strong></div></div>
+</div>
+<div class="table-responsive"><table class="table table-custom table-sm"><thead><tr><th>Category</th><th>Fish without box</th><th>Boxes</th></tr></thead><tbody>{% for row in preview_data.category_rows %}<tr><td>{{ row.label }}</td><td>{{ row.fish_without_box }}</td><td>{{ row.boxes }}</td></tr>{% endfor %}</tbody></table></div>
+</div></div>
+<input type="hidden" name="pending_excel_file" value="{{ pending_excel_file }}">
+<input type="hidden" name="pending_additional_file" value="{{ pending_additional_file }}">
+{% endif %}
+<div class="row g-3">{% for field in form %}
+<div class="{% if field.name == 'notes' %}col-12{% else %}col-md-6{% endif %}">
+    <div class="form-group">
+        <label>{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<small class="text-muted d-block mt-1">{{ field.help_text }}</small>{% endif %}
+        {% if field.errors %}<small class="text-danger d-block mt-1">{{ field.errors.0 }}</small>{% endif %}
+    </div>
+</div>
+{% endfor %}</div>
+<div class="d-flex gap-3 mt-4">{% if preview_data %}<button type="submit" name="action" value="confirm" class="btn btn-success-custom"><i class="bi bi-check-lg me-1"></i>Confirm Import</button><button type="submit" name="action" value="preview" class="btn btn-outline-custom">Refresh Preview</button>{% else %}<button type="submit" name="action" value="preview" class="btn btn-primary-custom"><i class="bi bi-eye me-1"></i>Preview Import</button>{% endif %}<a href="{% url 'farm_detail' farm.pk %}?tab=processing" class="btn btn-outline-custom">Cancel</a></div>
+</form></div></div></div>
+{% endblock %}
