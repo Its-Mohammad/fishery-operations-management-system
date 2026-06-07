@@ -1,104 +1,106 @@
 # Fishery Operations Management System
 
-سامانه مدیریت عملیات شیلات، یک پروژه Django برای ثبت و کنترل چرخه کامل قراردادهای مزارع پرورش ماهی است. سیستم از مرحله ثبت مزرعه و تایید قرارداد شروع می‌کند و تا بازرسی، ارسال نمونه به آزمایشگاه، ثبت نتایج، برداشت، حمل‌ونقل، فرآوری، موجودی قراردادی، خروجی اکسل و تسویه ادامه دارد.
+A Django-based operations platform for managing the full lifecycle of fishery farm contracts. The system starts with farm registration and contract approval, then tracks inspection, laboratory testing, harvest, settlement, processing, contract inventory, Excel imports/exports, transportation costs, reporting, and operational notifications.
 
-این پروژه برای استفاده داخلی تیم‌های شیلات، قراردادها، کنترل کیفیت، آزمایشگاه، برداشت، فرآوری و حمل‌ونقل طراحی شده است.
+The project is designed for internal fishery operations teams, including contracts, quality control, laboratory, harvest, processing, transportation, and management users.
 
-## قابلیت‌های اصلی
+## Core Features
 
-- ثبت مزرعه، مالک، موقعیت جغرافیایی، نوع ماهی، تناژ تخمینی و اطلاعات قراردادی
-- گردش کار تایید قرارداد توسط مدیر قرارداد و مدیر شیلات
-- تخصیص بازرس، ثبت نتیجه بازرسی، بارگذاری گزارش و تایید/رد فنی
-- ثبت ارسال نمونه به آزمایشگاه و نگهداری کد تست، تعداد نمونه و آزمایشگاه‌های مقصد
-- ثبت نتایج آزمایشگاه برای تست‌های میکروبی و باقی‌مانده آنتی‌بیوتیک
-- تخصیص بازرس برداشت، ثبت گزارش برداشت، قفل‌کردن برداشت و تکمیل مرحله برداشت
-- ثبت فایل تسویه و فایل امضاشده تسویه
-- ثبت عملیات فرآوری با فرم دستی یا import از فایل Excel
-- مدیریت خروجی فرآوری، موجودی کارخانه و موجودی قراردادها بر اساس سایزبندی محصول
-- import فایل‌های خروجی قرارداد و کنترل کمبود موجودی قبل از خروج
-- ثبت هزینه‌ها و اطلاعات حمل‌ونقل، یخ، راننده، کارگر و مقصد
-- گزارش‌گیری، خروجی Excel، گزارش چاپی و داشبورد مدیریتی
-- ثبت audit log برای فعالیت‌های مهم
-- اعلان‌های داخلی و WebSocket notification برای کاربرها
-- API فقط‌خواندنی برای لیست و جزئیات مزارع و گزارش‌های برداشت
+- Register fish farms, owners, location data, fish type, estimated tonnage, pricing, and contract details
+- Contract approval workflow for contract managers and fishery managers
+- Inspector assignment, inspection result entry, report upload, and technical approval or rejection
+- Sample dispatch tracking with test code, sample count, destination laboratories, and notes
+- Laboratory result management for microbial and antibiotic residue tests
+- Harvest inspector assignment, harvest log entry, harvest locking, and harvest completion
+- Settlement sheet upload and signed settlement file tracking
+- Processing record management through manual forms or Excel import
+- Processing site inventory and contract inventory by product size/category
+- Contract export Excel import with inventory shortage detection
+- Transportation tracking for factory transfer, ice supply, driver cost, labor cost, and destination
+- Dashboard, printable reports, summary reports, and Excel exports
+- Activity audit log for important farm workflow events
+- Internal notifications with WebSocket delivery
+- Read-only API for farms, farm statistics, and harvest logs
 
-## نقش‌های کاربری
+## User Roles
 
-سیستم از نقش‌های زیر پشتیبانی می‌کند:
+The system includes role-based behavior for the following users:
 
-- `fishery_staff`: ثبت و پیگیری اطلاعات اولیه مزارع
-- `fishery_manager`: تایید مدیریتی و مشاهده روندها
-- `deputy_manager`: دسترسی مدیریتی سطح بالاتر
-- `qc_manager`: تخصیص بازرس و کنترل کیفیت
-- `inspector`: ثبت بازرسی و ارسال نمونه
-- `contract_manager`: تایید اولیه قرارداد، بارگذاری قرارداد و تسویه
-- `lab_controller`: ثبت نتیجه آزمایشگاه
-- `processing_staff`: ثبت فرآوری، خروجی و موجودی
-- `transport_staff`: ثبت حمل‌ونقل و هزینه‌های مرتبط
-- `admin`: مدیریت کامل سیستم
+- `fishery_staff`: creates and tracks initial farm records
+- `fishery_manager`: performs management approvals and monitors workflow progress
+- `deputy_manager`: provides higher-level management access
+- `qc_manager`: assigns inspectors and manages quality-control steps
+- `inspector`: records inspections and sample dispatch information
+- `contract_manager`: handles initial contract approval, contract upload, and settlement files
+- `lab_controller`: records laboratory results
+- `processing_staff`: manages processing records, exports, and inventory
+- `transport_staff`: records transportation and related costs
+- `admin`: has full system access
 
-## گردش کار عملیاتی
+## Operational Workflow
 
-1. کاربر مزرعه را ثبت می‌کند و سیستم یک شماره مرجع تولید می‌کند.
-2. مدیر قرارداد اطلاعات اولیه و قیمت پیشنهادی را بررسی و تایید یا رد می‌کند.
-3. مدیر شیلات مرحله مدیریتی را تایید می‌کند.
-4. مدیر کنترل کیفیت بازرس را به مزرعه اختصاص می‌دهد.
-5. بازرس نتیجه بازرسی را ثبت می‌کند و در صورت تایید، نمونه را به آزمایشگاه ارسال می‌کند.
-6. آزمایشگاه نتیجه‌های لازم را ثبت می‌کند. تایید کامل آزمایشگاه، پرونده را وارد مرحله برداشت می‌کند.
-7. بازرس برداشت تعیین می‌شود و گزارش‌های برداشت ثبت می‌شوند.
-8. بعد از تکمیل برداشت، تسویه و امضای تسویه ثبت می‌شود.
-9. عملیات فرآوری ثبت می‌شود و موجودی محصول بر اساس قرارداد و سایزبندی ساخته می‌شود.
-10. خروجی قرارداد با Excel import می‌شود و سیستم کمبود موجودی را هشدار می‌دهد.
-11. پس از تکمیل فرآوری و کنترل نهایی، پرونده می‌تواند completed شود.
+1. A user registers a farm and the system generates a farm reference number.
+2. The contract manager reviews the initial information and pricing, then approves or rejects it.
+3. The fishery manager performs the management approval step.
+4. The quality-control manager assigns an inspector to the farm.
+5. The inspector submits inspection findings and, when approved, dispatches samples to the laboratory.
+6. The laboratory controller records the required lab results. When lab checks pass, the farm moves to harvest.
+7. Harvest inspectors are assigned and harvest logs are recorded.
+8. After harvest completion, settlement and signed settlement files are uploaded.
+9. Processing records are entered manually or imported from Excel, creating product category inventory.
+10. Contract export Excel files are imported and checked against available inventory.
+11. After processing and final checks are complete, the farm contract can be marked as completed.
 
-## موجودیت‌های مهم
+## Main Domain Models
 
-- `Farm`: پرونده اصلی مزرعه و قرارداد
-- `Inspection`: تخصیص و نتیجه بازرسی
-- `LabResult`: نتایج آزمایشگاه
-- `HarvestLog`: گزارش‌های برداشت
-- `Processing`: رکوردهای فرآوری و سایزبندی محصول
-- `ProcessingExport`: خروجی فرآوری از سایت تولید
-- `ContractExportBatch` و `ContractExportLine`: import خروجی قرارداد و کنترل موجودی
-- `ContractInventoryOpening`: موجودی اولیه قراردادها از فایل All Remains
-- `Transportation`: هزینه‌ها و جزئیات حمل‌ونقل
-- `ActivityLog`: تاریخچه تغییرات و عملیات
-- `Notification`: اعلان‌های داخلی سیستم
+- `Farm`: the main farm and contract record
+- `Inspection`: inspector assignment and inspection result
+- `LabResult`: laboratory result files and metadata
+- `HarvestLog`: harvest quantities, dates, boxes, driver data, and attachments
+- `Processing`: processing batches, product categories, weights, boxes, losses, and source Excel data
+- `ProcessingExport`: exported product quantities by processing site
+- `ContractExportBatch` and `ContractExportLine`: imported contract export files and inventory checks
+- `ContractInventoryOpening`: opening inventory imported from the `All Remains` Excel sheet
+- `Transportation`: transportation, ice, labor, and cost records
+- `ActivityLog`: audit trail for workflow actions and field changes
+- `Notification`: internal user notifications
 
-## امکانات Excel
+## Excel Support
 
-پروژه از `openpyxl` برای خواندن و تولید فایل Excel استفاده می‌کند:
+The project uses `openpyxl` for importing and exporting Excel files.
 
-- import فایل فرآوری و استخراج metadata، وزن‌ها، سایزبندی‌ها، تعداد کارتن و شاخص‌های افت
-- import خروجی قرارداد با ساختار contract در row 1، category در row 2، وزن‌ها در row 3 و row 4، و تعداد کارتن در row 5
-- import موجودی اولیه از sheet با نام `All Remains`
-- export گزارش‌های مزرعه و خلاصه‌ها برای بررسی مدیریتی
+Supported Excel flows:
+
+- Import processing sheets and extract metadata, raw weights, product categories, box counts, and loss metrics
+- Import contract export sheets with contracts in row 1, categories in row 2, weights in rows 3 and 4, and boxes in row 5
+- Import opening contract inventory from a sheet named `All Remains`
+- Export farm reports and summary reports for management review
 
 ## API
 
-API با Django REST Framework پیاده‌سازی شده و به صورت پیش‌فرض نیاز به session authentication دارد.
+The API is implemented with Django REST Framework and uses session authentication by default.
 
-مسیرهای اصلی:
+Main endpoints:
 
-- `GET /api/farms/`: لیست مزارع با فیلتر status و fish_type
-- `GET /api/farms/<id>/`: جزئیات کامل مزرعه
-- `GET /api/farms/stats/`: آمار کلی پرونده‌ها
-- `GET /api/harvest-logs/`: گزارش‌های برداشت
+- `GET /api/farms/`: list farms with `status` and `fish_type` filters
+- `GET /api/farms/<id>/`: retrieve full farm details
+- `GET /api/farms/stats/`: retrieve aggregate farm statistics
+- `GET /api/harvest-logs/`: list harvest log records
 
-## تکنولوژی‌ها
+## Technology Stack
 
 - Python
 - Django 4.2
 - Django REST Framework
-- Django Channels و Daphne برای WebSocket
+- Django Channels and Daphne for WebSocket support
 - django-filter
 - django-import-export
-- django-axes برای محدودسازی تلاش‌های login
-- django-cleanup برای مدیریت فایل‌های آپلودی
-- openpyxl برای فایل‌های Excel
-- Bootstrap، Bootstrap Icons، Leaflet، Chart.js و Driver.js در frontend
+- django-axes for login attempt protection
+- django-cleanup for uploaded file cleanup
+- openpyxl for Excel processing
+- Bootstrap, Bootstrap Icons, Leaflet, Chart.js, and Driver.js on the frontend
 
-## اجرای محلی
+## Local Setup
 
 ```bash
 python -m venv .venv
@@ -110,22 +112,22 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-بعد از اجرا:
+After starting the development server:
 
-- پنل اصلی: `http://127.0.0.1:8000/dashboard/`
-- پنل ادمین: `http://127.0.0.1:8000/admin/`
+- Main dashboard: `http://127.0.0.1:8000/dashboard/`
+- Django admin: `http://127.0.0.1:8000/admin/`
 
-برای اجرای ASGI و WebSocket:
+To run the ASGI app with WebSocket support:
 
 ```bash
 daphne -b 0.0.0.0 -p 8000 config.asgi:application
 ```
 
-## متغیرهای محیطی
+## Environment Variables
 
-نمونه تنظیمات در `deployment.env.example` قرار دارد.
+An example production environment file is available at `deployment.env.example`.
 
-متغیرهای مهم:
+Important variables:
 
 ```bash
 DJANGO_DEBUG=False
@@ -138,46 +140,46 @@ DJANGO_CSRF_COOKIE_SECURE=True
 DJANGO_USE_X_FORWARDED_PROTO=True
 ```
 
-در production حتما `DJANGO_SECRET_KEY` واقعی و امن تنظیم شود و `DJANGO_DEBUG=False` باشد.
+In production, always set a real `DJANGO_SECRET_KEY` and keep `DJANGO_DEBUG=False`.
 
-## ساختار پروژه
+## Project Structure
 
 ```text
 apps/
-  accounts/       کاربران، نقش‌ها، پروفایل و تنظیمات ظاهری
-  api/            API فقط‌خواندنی سیستم
-  core/           middleware، validator، mixin و helperهای مشترک
-  farms/          مدل‌ها، فرم‌ها، viewها و workflow اصلی شیلات
-  notifications/  اعلان‌ها و WebSocket
-  reports/        خروجی‌ها و گزارش‌ها
-config/           تنظیمات Django، URL، ASGI و WSGI
-static/           فایل‌های CSS/JS و vendor assets
-templates/        قالب‌های HTML سیستم
-media/            فایل‌های آپلودی runtime، داخل Git ذخیره نمی‌شود
-logs/             لاگ runtime، داخل Git ذخیره نمی‌شود
+  accounts/       Users, roles, profile, theme, and sidebar preferences
+  api/            Read-only API endpoints
+  core/           Shared middleware, validators, mixins, and helpers
+  farms/          Main fishery workflow models, forms, views, and Excel tools
+  notifications/  Internal notifications and WebSocket consumer
+  reports/        Reports and Excel exports
+config/           Django settings, URL routing, ASGI, and WSGI
+static/           Project CSS/JS and vendor assets
+templates/        HTML templates
+media/            Runtime uploads, intentionally not committed
+logs/             Runtime logs, intentionally not committed
 ```
 
-## فایل‌هایی که عمدا در Git نیستند
+## Files Intentionally Excluded From Git
 
-برای اینکه repository تمیز و امن بماند، این موارد commit نمی‌شوند:
+The repository intentionally excludes runtime and local-only data:
 
-- دیتابیس محلی `db.sqlite3`
-- فایل‌های آپلودی `media/`
-- لاگ‌ها `logs/`
-- cacheهای Python مثل `__pycache__`
-- آرشیوها، wheelها و پوشه‌های package آفلاین
-- فایل‌های `.env`
+- Local SQLite database: `db.sqlite3`
+- Uploaded files in `media/`
+- Runtime logs in `logs/`
+- Python cache files such as `__pycache__`
+- Package archives, wheels, and offline package folders
+- `.env` files and local secrets
 
-## تست و بررسی سلامت
+## Health Checks and Tests
 
-برای بررسی سریع:
+Quick project check:
 
 ```bash
 python manage.py check
 python manage.py test
 ```
 
-برای بررسی production:
+Production-oriented checks:
 
 ```bash
 python manage.py check --deploy
@@ -185,7 +187,7 @@ python manage.py check --deploy
 
 ## Deployment
 
-خلاصه اجرای production:
+Basic production command sequence:
 
 ```bash
 python -m pip install -r requirements.txt
@@ -195,13 +197,13 @@ python manage.py check --deploy
 daphne -b 0.0.0.0 -p 8000 config.asgi:application
 ```
 
-در production باید `staticfiles/` و `media/` توسط web server یا reverse proxy سرو شوند.
+In production, serve `staticfiles/` and `media/` through a web server or reverse proxy.
 
-جزئیات بیشتر در `DEPLOYMENT.md` آمده است.
+See `DEPLOYMENT.md` for more deployment details.
 
-## نکات عملیاتی
+## Operational Notes
 
-- قبل از import یا reset موجودی، از دیتابیس backup بگیرید.
-- فایل‌های Excel ورودی باید ساختار مورد انتظار سیستم را داشته باشند.
-- برای راه‌اندازی اولیه، کاربر admin را با `createsuperuser` بسازید.
-- اطلاعات واقعی قراردادها، فایل‌های آزمایشگاه، تسویه و آپلودها نباید داخل Git قرار بگیرند.
+- Back up the database before importing or resetting inventory data.
+- Excel input files must follow the expected structure for their import type.
+- Create the first admin account with `createsuperuser`.
+- Real contract data, lab files, settlement files, and uploads must not be committed to Git.
